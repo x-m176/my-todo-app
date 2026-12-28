@@ -1,10 +1,13 @@
 import { prisma } from "@/app/_lib/prisma";
+import { todoFields, toTodo } from "@/app/_lib/todo-fields";
 import { getUserId } from "@/lib/supabase/server";
 
 export type Todo = {
   id: string;
   title: string;
   isCompleted: boolean;
+  /** YYYY-MM-DD。期日がなければ null */
+  dueDate: string | null;
   createdAt: string;
 };
 
@@ -12,13 +15,6 @@ export type GetTodosResponse = { todos: Todo[] };
 
 export type CreateTodoRequest = { title: string };
 export type CreateTodoResponse = { todo: Todo };
-
-const todoFields = {
-  id: true,
-  title: true,
-  isCompleted: true,
-  createdAt: true,
-} as const;
 
 export async function GET() {
   const userId = await getUserId();
@@ -33,10 +29,7 @@ export async function GET() {
   });
 
   return Response.json({
-    todos: todos.map((todo) => ({
-      ...todo,
-      createdAt: todo.createdAt.toISOString(),
-    })),
+    todos: todos.map(toTodo),
   } satisfies GetTodosResponse);
 }
 
@@ -59,10 +52,7 @@ export async function POST(request: Request) {
     select: todoFields,
   });
 
-  return Response.json(
-    {
-      todo: { ...todo, createdAt: todo.createdAt.toISOString() },
-    } satisfies CreateTodoResponse,
-    { status: 201 },
-  );
+  return Response.json({ todo: toTodo(todo) } satisfies CreateTodoResponse, {
+    status: 201,
+  });
 }
