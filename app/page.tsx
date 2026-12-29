@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { DueDateInput } from "@/app/_components/due-date-input";
 import { LogoutButton } from "@/app/_components/logout-button";
+import { sortOptions, sortTodos, type SortKey } from "@/app/_lib/sort-todos";
 import type {
   CreateTodoRequest,
   CreateTodoResponse,
@@ -37,6 +39,7 @@ export default function Home() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [todos, setTodos] = useState<Todo[] | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("created-desc");
   const [title, setTitle] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [pendingIds, setPendingIds] = useState<string[]>([]);
@@ -106,18 +109,28 @@ export default function Home() {
     }
   }
 
-  function handleToggle({ id, isCompleted }: Todo) {
-    return runForTodo(id, "TODO を更新できませんでした。", async () => {
+  function updateTodo(id: string, message: string, changes: UpdateTodoRequest) {
+    return runForTodo(id, message, async () => {
       const { todo } = await callApi<UpdateTodoResponse>(
         `/api/todos/${id}`,
         "PATCH",
-        { isCompleted: !isCompleted },
+        changes,
       );
       setTodos(
         (current) =>
           current?.map((item) => (item.id === todo.id ? todo : item)) ?? null,
       );
     });
+  }
+
+  function handleToggle({ id, isCompleted }: Todo) {
+    return updateTodo(id, "TODO を更新できませんでした。", {
+      isCompleted: !isCompleted,
+    });
+  }
+
+  function handleDueDateChange({ id }: Todo, dueDate: string | null) {
+    return updateTodo(id, "期日を保存できませんでした。", { dueDate });
   }
 
   function handleDelete({ id }: Todo) {
@@ -183,40 +196,65 @@ export default function Home() {
           )}
 
           {todos !== null && todos.length > 0 && (
-            <ul className="mt-6 divide-y divide-zinc-800">
-              {todos.map((todo) => {
-                const isPending = pendingIds.includes(todo.id);
-                return (
-                  <li key={todo.id} className="flex items-center gap-3 py-3">
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={todo.isCompleted}
-                        disabled={isPending}
-                        onChange={() => handleToggle(todo)}
-                        className="size-5 shrink-0 accent-indigo-500"
-                      />
-                      <span
-                        className={`min-w-0 wrap-anywhere ${
-                          todo.isCompleted ? "text-zinc-500 line-through" : ""
-                        }`}
-                      >
-                        {todo.title}
-                      </span>
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={`「${todo.title}」を削除`}
-                      disabled={isPending}
-                      onClick={() => handleDelete(todo)}
-                      className="shrink-0 rounded-lg px-3 py-2 text-sm text-red-400 transition-colors hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+            <>
+              <label className="mt-6 flex items-center gap-2 text-sm text-zinc-400">
+                並び替え
+                <select
+                  value={sortKey}
+                  onChange={(e) => setSortKey(e.target.value as SortKey)}
+                  className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-100 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+                >
+                  {sortOptions.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ul className="mt-3 divide-y divide-zinc-800">
+                {sortTodos(todos, sortKey).map((todo) => {
+                  const isPending = pendingIds.includes(todo.id);
+                  return (
+                    <li
+                      key={todo.id}
+                      className="flex flex-wrap items-center justify-end gap-3 py-3 sm:flex-nowrap"
                     >
-                      削除
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      <label className="flex min-w-0 basis-full cursor-pointer items-center gap-3 sm:flex-1">
+                        <input
+                          type="checkbox"
+                          checked={todo.isCompleted}
+                          disabled={isPending}
+                          onChange={() => handleToggle(todo)}
+                          className="size-5 shrink-0 accent-indigo-500"
+                        />
+                        <span
+                          className={`min-w-0 wrap-anywhere ${
+                            todo.isCompleted ? "text-zinc-500 line-through" : ""
+                          }`}
+                        >
+                          {todo.title}
+                        </span>
+                      </label>
+                      <DueDateInput
+                        label={`「${todo.title}」の期日`}
+                        dueDate={todo.dueDate}
+                        disabled={isPending}
+                        onSave={(dueDate) => handleDueDateChange(todo, dueDate)}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`「${todo.title}」を削除`}
+                        disabled={isPending}
+                        onClick={() => handleDelete(todo)}
+                        className="shrink-0 rounded-lg px-3 py-2 text-sm text-red-400 transition-colors hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        削除
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </div>
       </main>
